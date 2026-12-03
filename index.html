@@ -623,11 +623,29 @@ const M = {
   downlight: std({ color: 0xffffff, emissive: 0xfff1dc, emissiveIntensity: 0.8, roughness: 1 }),
   outdoorLamp: std({ color: 0xffffff, emissive: 0xffd9a8, emissiveIntensity: 0.1, roughness: 1 }),
 };
+const photoLoader = new THREE.TextureLoader();
+async function uploadedPhoto(url) {
+  const texture = await photoLoader.loadAsync(url);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = ANISO;
+  const image = texture.image;
+  const aspect = image.naturalWidth && image.naturalHeight
+    ? image.naturalWidth / image.naturalHeight
+    : 1;
+  const material = std({ map: texture, roughness: 0.9 });
+  material.userData.imageAspect = aspect;
+  return material;
+}
+const UPLOADED_ART = await Promise.all([
+  uploadedPhoto('./images/image-1.jpeg'),
+  uploadedPhoto('./images/image-2.jpeg'),
+  uploadedPhoto('./images/image-3.jpeg'),
+]);
 const ART = [
   std({ map: artTex(11, ['#e9e1d4', '#c9b79c', '#8f7a63', '#efe9df', '#5b4c40']), roughness: 0.9 }),
-  std({ map: artTex(23, ['#efe9e0', '#d8c7ae', '#a48b70', '#3b332d']), roughness: 0.9 }),
-  std({ map: artTex(37, ['#ddd3c5', '#bfa98d', '#7e6b58', '#f4efe7']), roughness: 0.9 }),
-  std({ map: artTex(51, ['#f1ece4', '#c6b49b', '#6f6052', '#dcd0bf']), roughness: 0.9 }),
+  UPLOADED_ART[1],
+  UPLOADED_ART[0],
+  UPLOADED_ART[2],
 ];
 const LEAF_MATS = new Set([M.leafM, M.leafP, M.leafB, M.leafO]);
 
@@ -1188,7 +1206,14 @@ function artFrame(w, h, mat, frameMat = M.walnut) {
   const g = new THREE.Group();
   B(g, w + 0.05, h + 0.05, 0.03, frameMat, 0, -0.025, 0);
   B(g, w - 0.04, h - 0.04, 0.005, M.linen, 0, 0, 0.016);
-  const p = new THREE.PlaneGeometry(w - 0.16, h - 0.16); mk(p, mat, g, 0, h / 2 - 0.025, 0.0195, { cast: false });
+  const availableW = w - 0.16, availableH = h - 0.16;
+  const imageAspect = mat.userData.imageAspect;
+  let imageW = availableW, imageH = availableH;
+  if (imageAspect) {
+    if (availableW / availableH > imageAspect) imageW = availableH * imageAspect;
+    else imageH = availableW / imageAspect;
+  }
+  const p = new THREE.PlaneGeometry(imageW, imageH); mk(p, mat, g, 0, h / 2 - 0.025, 0.0195, { cast: false });
   return g;
 }
 function curtains(horiz, linePx, a, b, side, { sheer = true, extra = 0.55 } = {}) {
@@ -1630,7 +1655,7 @@ function buildCity() {
     const a = rng() * Math.PI * 2, r = 95 + rng() * 280;
     const w = rr(14, 34), d = rr(14, 34), h = rr(8, 26) + (r / 375) * rr(10, 40);
     const g = new THREE.BoxGeometry(w, h, d); g.translate(cx + Math.cos(a) * r, gy + h / 2, cz + Math.sin(a) * r);
-    planarUV(g, 12); geos.push(g.toNonIndexed());
+    planarUV(g, 12); geos.push(g);
   }
   const city = new THREE.Mesh(mergeGeometries(geos), M.facade);
   geos.forEach(g => g.dispose());
@@ -1641,7 +1666,7 @@ function buildCity() {
   const tg = [];
   for (let i = 0; i < 70; i++) {
     const a = rng() * Math.PI * 2, r = 22 + rng() * 60, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, s = rr(3, 6);
-    const c = new THREE.IcosahedronGeometry(s, 1); c.scale(1, 1.2, 1); c.translate(x, gy + s * 1.6, z); tg.push(c.toNonIndexed());
+    const c = new THREE.IcosahedronGeometry(s, 1); c.scale(1, 1.2, 1); c.translate(x, gy + s * 1.6, z); tg.push(c);
   }
   const tm = new THREE.Mesh(mergeGeometries(tg), std({ color: 0x4f6a3a, roughness: 1, flatShading: true }));
   tg.forEach(g => g.dispose());
